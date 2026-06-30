@@ -1,0 +1,532 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Bundle {
+  id            String          @id
+  bundle_name   String
+  BundleProduct BundleProduct[]
+}
+
+model BundleProduct {
+  id                    String    @id
+  bundle_id             String
+  mf_product_id         String
+  allocation_percentage Float
+  min_amount            Decimal?  @db.Decimal(12, 4)
+  Bundle                Bundle    @relation(fields: [bundle_id], references: [id], onDelete: Cascade)
+  MfProduct             MfProduct @relation(fields: [mf_product_id], references: [id], onDelete: Cascade)
+}
+
+model FdInterestRate {
+  id                   String            @id
+  fd_product_id        String
+  payout_frequency     FdPayoutFrequency
+  customer_type        FdCustomerType
+  tenure_days          Int
+  tenure_label         String
+  interest_rate        Decimal           @db.Decimal(5, 2)
+  annualized_yield     Decimal           @db.Decimal(5, 2)
+  is_default_selection Boolean           @default(false)
+  is_tax_saver         Boolean?
+  last_updated_at      DateTime          @default(now())
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime
+  FdProduct            FdProduct         @relation(fields: [fd_product_id], references: [id], onDelete: Cascade)
+
+  @@unique([fd_product_id, payout_frequency, tenure_label, customer_type])
+}
+
+model FdIssuer {
+  id                String      @id
+  full_name         String
+  display_name      String
+  issuer_type       IssuerType
+  logo_url          String
+  banner_url        String
+  rating_text       String?
+  customer_served   String
+  operating_since   String?
+  about_description String
+  support_email     String
+  support_phone     String
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime
+  FdProduct         FdProduct[]
+}
+
+model FdProduct {
+  id                        String           @id
+  issuer_id                 String
+  type                      String
+  min_deposit               Decimal          @default(0.00) @db.Decimal(12, 2)
+  max_deposit               Decimal          @default(0.00) @db.Decimal(12, 2)
+  min_tenure_days           Int
+  max_tenure_days           Int
+  lock_in_period_days       Int
+  withdrawal_message        String
+  premature_penalty_percent Float
+  is_vkyc_required          Boolean          @default(false)
+  min_amount_for_vkyc       Decimal          @default(0.00) @db.Decimal(12, 2)
+  usps                      Json?
+  faqs                      Json?
+  tags                      Json?
+  createdAt                 DateTime         @default(now())
+  updatedAt                 DateTime
+  FdInterestRate            FdInterestRate[]
+  FdIssuer                  FdIssuer         @relation(fields: [issuer_id], references: [id], onDelete: Cascade)
+  FdTransaction             FdTransaction[]
+
+  @@unique([issuer_id, type])
+}
+
+model FdTransaction {
+  id                   String            @id
+  user_id              String
+  product_id           String
+  issuer_id            String?
+  amount               Decimal           @db.Decimal(12, 2)
+  roi_at_booking       Decimal?          @db.Decimal(5, 2)
+  tenure_at_booking    Int?
+  payout_frequency     FdPayoutFrequency
+  status               TransactionStatus @default(INITIATED)
+  is_vkyc_required     Boolean           @default(false)
+  is_nominee_added     Boolean           @default(false)
+  payment_tx_id        String?           @unique
+  bank_name_added      String?
+  vkyc_failure_reason  String?
+  vkyc_failed_by       String?
+  fd_account_number    String?
+  maturity_amount      Decimal?          @db.Decimal(12, 2)
+  maturity_date        DateTime?
+  maturity_instruction String?
+  onboarded_at         DateTime?
+  payment_completed_at DateTime?
+  vkyc_completed_at    DateTime?
+  fd_issued_at         DateTime?
+  refund_date          DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime
+  failure_reason       String?
+  is_vkyc_initiated    Boolean           @default(false)
+  is_vkyc_pending      Boolean           @default(true)
+  FdProduct            FdProduct         @relation(fields: [product_id], references: [id])
+  User                 User              @relation(fields: [user_id], references: [id])
+}
+
+model KycType {
+  id             String        @id
+  user_id        String
+  kyc_type       KycTypeValue
+  status         KycStatus
+  failure_reason String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @default(now())
+  User           User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  MfKycSession   MfKycSession?
+
+  @@unique([user_id, kyc_type])
+}
+
+model Mandate {
+  id           String         @id
+  user_id      String
+  mandate_id   String         @unique
+  amount       Decimal        @db.Decimal(12, 2)
+  umrn         String?
+  bank_account String?
+  start_date   DateTime?
+  end_date     DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @default(now())
+  status       Mandate_status @default(PENDING)
+  User         User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+}
+
+model MfKycIdentity {
+  id                       String    @id
+  user_id                  String    @unique
+  uid                      String
+  pan_no                   String?
+  full_name                String
+  dob                      String
+  gender                   String
+  full_address             String
+  address_line             String
+  land_mark                String
+  pincode                  String
+  city                     String
+  district                 String
+  state                    String
+  country                  String    @default("INDIA")
+  marital_status           String?
+  residential_status       String?
+  place_of_birth           String?
+  father_title             String?
+  father_name              String?
+  mother_title             String?
+  mother_name              String?
+  occupation_desc          String?
+  occupation_code          String?
+  kyc_account_code         String?   @default("01")
+  communication_addr_code  String?   @default("02")
+  permanent_addr_code      String?   @default("02")
+  citizenship_country_code String?   @default("101")
+  application_status_code  String?   @default("R")
+  mobile_no                String?
+  email_id                 String?
+  digilocker_photo_url     String?
+  aadhaar_pdf_url          String?
+  user_photo_url           String?
+  signature_url            String?
+  contract_pdf_url         String?
+  is_final_confirmed       Boolean   @default(false)
+  verified_at              DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime
+  User                     User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model MfKycSession {
+  id               String   @id
+  kyc_type_id      String   @unique
+  merchant_id      String?
+  kyc_access_token String
+  digilocker_url   String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now())
+  KycType          KycType  @relation(fields: [kyc_type_id], references: [id], onDelete: Cascade)
+}
+
+model MfMetrics {
+  id             String    @id
+  mf_product_id  String    @unique
+  return_30d     Float?
+  return_90d     Float?
+  return_6m      Float?
+  return_1y      Float?
+  return_3y      Float?
+  nav_change_pct Float?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now())
+  return_5y      Float?
+  MfProduct      MfProduct @relation(fields: [mf_product_id], references: [id], onDelete: Cascade)
+
+  @@index([mf_product_id])
+}
+
+model MfNavHistory {
+  id            String    @id
+  mf_product_id String
+  scheme_id     String
+  nav           Decimal   @db.Decimal(12, 4)
+  nav_date      DateTime
+  daily_change  Float?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now())
+  MfProduct     MfProduct @relation(fields: [mf_product_id], references: [id], onDelete: Cascade)
+
+  @@unique([mf_product_id, nav_date])
+  @@index([mf_product_id, nav_date])
+}
+
+model MfProduct {
+  id                       String                    @id
+  scheme_id                String
+  isin                     String                    @default("")
+  mapping_code             String
+  scheme_name              String
+  amc_id                   String?
+  amc_code                 String?
+  amc_name                 String?
+  asset_type               String?
+  scheme_type              String?
+  structure                String?
+  risk_name                String?
+  risk_level               Int?
+  latest_nav               Decimal?                  @db.Decimal(12, 4)
+  latest_nav_date          DateTime?
+  purchase_allowed         Boolean                   @default(false)
+  sip_allowed              Boolean                   @default(false)
+  redemption_allowed       Boolean                   @default(false)
+  switch_allowed           Boolean                   @default(false)
+  maturity_date            DateTime?
+  nfo_end_date             DateTime?
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @default(now())
+  nse_scheme_code          String                    @default("")
+  platform_code            String?
+  img_url                  String?                   @default("")
+  display_name_001         String?                   @default("")
+  display_name_002         String?                   @default("")
+  BundleProduct            BundleProduct[]
+  MfMetrics                MfMetrics?
+  MfNavHistory             MfNavHistory[]
+  MfSchemeTransactionRules MfSchemeTransactionRules?
+
+  @@unique([scheme_id, isin, nse_scheme_code])
+  @@index([amc_code])
+  @@index([latest_nav_date])
+  @@index([risk_level])
+  @@index([scheme_type])
+  @@index([amc_name(ops: raw("gist_trgm_ops"))], map: "mf_amc_name_trgm_idx", type: Gist)
+  @@index([scheme_name(ops: raw("gist_trgm_ops"))], map: "mf_scheme_name_trgm_idx", type: Gist)
+}
+
+model MfSchemeTransactionRules {
+  id                         String    @id
+  mf_product_id              String    @unique
+  sip_allowed_dates          Int[]
+  sip_frequencies            String[]
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @default(now())
+  min_investment_amount      Decimal   @default(0) @db.Decimal(12, 2)
+  min_lump_sum_amount        Decimal   @default(0) @db.Decimal(12, 2)
+  min_sip_amount             Decimal   @default(0) @db.Decimal(12, 2)
+  min_annual_sip_amount      Decimal   @default(0) @db.Decimal(12, 2)
+  min_daily_sip_amount       Decimal   @default(0) @db.Decimal(12, 2)
+  min_fortnightly_sip_amount Decimal   @default(0) @db.Decimal(12, 2)
+  min_lumpsum_add_on_amount  Decimal   @default(0) @db.Decimal(12, 2)
+  min_monthly_sip_amount     Decimal   @default(0) @db.Decimal(12, 2)
+  min_quarterly_sip_amount   Decimal   @default(0) @db.Decimal(12, 2)
+  min_redem_amount           Decimal   @default(0) @db.Decimal(12, 2)
+  min_redem_qty              Decimal   @default(0) @db.Decimal(12, 2)
+  min_semi_annual_sip_amount Decimal   @default(0) @db.Decimal(12, 2)
+  min_weekly_sip_amount      Decimal   @default(0) @db.Decimal(12, 2)
+  MfProduct                  MfProduct @relation(fields: [mf_product_id], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String           @id
+  user_id   String
+  type      NotificationType @default(SYSTEM)
+  title     String
+  body      String
+  payload   Json?
+  is_read   Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  readAt    DateTime?
+  User      User             @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, createdAt])
+  @@index([user_id, is_read])
+}
+
+model Sequence {
+  id    Int    @id @default(autoincrement())
+  key   String @unique
+  value Int    @default(0)
+}
+
+model User {
+  id                   String                 @id
+  full_name            String?
+  inv_id               Int?                   @unique
+  usr                  String?                @unique
+  pwd                  String?
+  email                String?                @unique
+  phone_no             String?                @unique
+  city                 String?
+  dob                  String?
+  fcm_token            String?
+  meta_data            Json?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @default(now())
+  nse_client_code      String?                @unique
+  refresh_token        String?
+  mpin                 String?
+  email_hash           String?                @unique
+  phone_hash           String?                @unique
+  FdTransaction        FdTransaction[]
+  KycType              KycType[]
+  Mandate              Mandate[]
+  MfKycIdentity        MfKycIdentity?
+  Notification         Notification[]
+  UserAssets           UserAssets?
+  UserBankDetails      UserBankDetails[]
+  UserFinance          UserFinance?
+  UserGoals            UserGoals[]
+  UserInsurance        UserInsurance?
+  UserLoan             UserLoan[]
+  UserNetWorthSnapshot UserNetWorthSnapshot[]
+}
+
+model UserAssets {
+  id           String   @id
+  user_id      String   @unique
+  stocks       String   @default("0.00")
+  fd           String   @default("0.00")
+  real_estate  String   @default("0.00")
+  gold         String   @default("0.00")
+  cash_saving  String   @default("0.00")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now())
+  mutual_funds String   @default("0.00")
+  User         User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model UserBankDetails {
+  id              String   @id
+  user_id         String
+  account_no      String
+  ifsc_code       String
+  bank_name       String?
+  account_type    String
+  is_primary      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now())
+  account_no_hash String   @default("")
+  User            User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, account_no_hash])
+}
+
+model UserFinance {
+  id                     String   @id
+  user_id                String   @unique
+  annual_income          String   @default("0.00")
+  expense_house          String   @default("0.00")
+  expense_food           String   @default("0.00")
+  expense_transportation String   @default("0.00")
+  expense_others         String   @default("0.00")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @default(now())
+  User                   User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model UserGoals {
+  id                      String   @id
+  user_id                 String
+  goal_id                 Int?
+  goal_type_id            Int
+  inflation_rate          Int
+  return_rate             Int
+  current_saved_amount    String   @default("0.00")
+  goal_name               String?
+  goal_item_id            Int?
+  goal_item_name          String?
+  child_name              String?
+  child_age               Int?
+  years_left              Int?
+  current_goal_cost       String?
+  current_age             Int?
+  retirement_age          Int?
+  life_expectancy         Int?
+  current_monthly_expense String?
+  post_retirement_return  String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @default(now())
+  User                    User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, goal_type_id], map: "user_goal_type_idx")
+}
+
+model UserInsurance {
+  id               String   @id
+  user_id          String   @unique
+  life_insurance   String   @default("0.00")
+  health_insurance String   @default("0.00")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now())
+  User             User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model UserLoan {
+  id                 String   @id
+  user_id            String
+  loan_type          String
+  loan_name          String?
+  outstanding_amount String   @default("0.00")
+  monthly_emi        String   @default("0.00")
+  tenure_months      Int
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @default(now())
+  User               User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, loan_type])
+}
+
+model UserNetWorthSnapshot {
+  id          String   @id
+  userId      String
+  netWorth    String
+  assets      String
+  liabilities String
+  month       Int
+  year        Int
+  createdAt   DateTime @default(now())
+  User        User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, month, year])
+}
+
+enum FdCustomerType {
+  STANDARD
+  SENIOR_CITIZEN
+  FEMALE
+  SENIOR_CITIZEN_FEMALE
+}
+
+enum FdPayoutFrequency {
+  CUMULATIVE
+  MONTHLY
+  QUARTERLY
+  HALF_YEARLY
+  YEARLY
+  ON_MATURITY
+}
+
+enum IssuerType {
+  BANK
+  NBFC
+}
+
+enum KycStatus {
+  not_started
+  initiated
+  in_progress
+  verified
+  failed
+}
+
+enum KycTypeValue {
+  mf
+  fd
+  trading
+}
+
+enum Mandate_status {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum NotificationType {
+  TRANSACTION
+  SECURITY
+  MARKETING
+  SYSTEM
+}
+
+enum TransactionStatus {
+  INITIATED
+  ONBOARDING_COMPLETED
+  ONBOARDING_FAILED
+  PAYMENT_PENDING
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  VKYC_PENDING
+  VKYC_COMPLETED
+  VKYC_FAILED
+  FD_CREATED
+  REFUNDED
+  MATURED
+  PREMATURE_WITHDRAWN
+}
