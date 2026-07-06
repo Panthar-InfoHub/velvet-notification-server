@@ -32,7 +32,7 @@ if (process.env.ENVIRONMENT === "dev") {
 }
 
 
-app.use('api/v1/pubsub-webhook', notification_router)
+app.use('/api/v1/pubsub-webhook', notification_router)
 
 
 // Basic health check endpoint
