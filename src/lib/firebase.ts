@@ -1,5 +1,6 @@
-import admin from "firebase-admin";
+import admin, { App, cert } from "firebase-admin";
 import dotenv from "dotenv";
+import { getMessaging, Message } from "firebase-admin/messaging";
 
 dotenv.config();
 
@@ -7,7 +8,7 @@ const projectId = process.env.FIREBASE_PROJECT_ID;
 const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
 let privateKey = process.env.FIREBASE_PRIVATE_KEY;
 
-let firebaseApp: admin.app.App | null = null;
+let firebaseApp: App | null = null;
 
 if (projectId && clientEmail && privateKey) {
   // Replace escaped newlines if passed in raw format in process.env
@@ -15,7 +16,7 @@ if (projectId && clientEmail && privateKey) {
   
   try {
     firebaseApp = admin.initializeApp({
-      credential: admin.credential.cert({
+      credential: cert({
         projectId,
         clientEmail,
         privateKey,
@@ -61,8 +62,8 @@ export async function sendPushNotification(
       });
     }
 
-    const message: admin.messaging.Message = {
-      token: fcmToken,
+    const message: Message = {
+      fid: fcmToken,
       notification: {
         title,
         body,
@@ -70,7 +71,7 @@ export async function sendPushNotification(
       data: stringifiedData,
     };
 
-    const response = await admin.messaging().send(message);
+    const response = await getMessaging(firebaseApp).send(message);
     console.log("FCM Push Notification sent successfully. Message ID:", response);
     return true;
   } catch (error) {
